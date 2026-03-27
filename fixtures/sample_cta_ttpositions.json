@@ -1,0 +1,24 @@
+{
+  "ctatt": {
+    "tmst": "2026-03-27T14:00:00",
+    "errCd": "0",
+    "errNm": "",
+    "route": [
+      {
+        "@name": "Red",
+        "train": [
+          {
+            "rn": "401",
+            "destSt": "95th/Dan Ryan",
+            "destNm": "95th/Dan Ryan",
+            "trDr": "5",
+            "nextStaId": "41450",
+            "nextStaNm": "Chicago",
+            "prdt": "2026-03-27T14:00:01",
+            "isDly": "0"
+          }
+        ]
+      }
+    ]
+  }
+}

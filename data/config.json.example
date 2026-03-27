@@ -1,0 +1,20 @@
+{
+  "wifi_ssid": "YOUR_WIFI_SSID",
+  "wifi_password": "YOUR_WIFI_PASSWORD",
+  "cta_api_key": "YOUR_CTA_TRAIN_TRACKER_KEY",
+  "poll_interval_ms": 15000,
+  "led_pin": 5,
+  "led_count": 33,
+  "brightness": 96,
+  "max_brightness": 160,
+  "demo_mode": false,
+  "debug_serial": true,
+  "enable_web_ui": true,
+  "web_port": 80,
+  "routes": ["Red", "Blue", "Brn", "G", "Org", "P", "Pink", "Y"],
+  "enabled_routes": ["Red"],
+  "animation_fps": 45,
+  "idle_brightness": 12,
+  "smoothing_ms": 400,
+  "min_led_hold_ms": 200
+}
