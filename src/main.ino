@@ -73,6 +73,17 @@ void setup() {
   led_controller_startup_sequence();
   if (!station_mapper_init()) {
     Serial.println("station_mapper_init failed");
+  } else {
+    uint16_t map_max = station_mapper_max_led_index();
+    if (g_cfg.led_count < map_max + 1) {
+      Serial.printf(
+          "\n*** CONFIG: led_count=%u but red_line_map uses LED indices 0..%u. "
+          "Set led_count to at least %u or fix the map. ***\n\n",
+          (unsigned)g_cfg.led_count, (unsigned)map_max, (unsigned)(map_max + 1));
+    } else if (g_cfg.debug_serial) {
+      Serial.printf("Map OK: %u stations, max LED index %u, strip leds=%u\n",
+                    (unsigned)station_mapper_station_count(), (unsigned)map_max, (unsigned)g_cfg.led_count);
+    }
   }
   visualization_init();
   wifi_manager_init();

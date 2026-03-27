@@ -160,3 +160,7 @@ int16_t station_mapper_led_behind_next(int16_t next_led, int8_t tr_dr) {
 uint16_t station_mapper_station_count() {
   return s_station_count;
 }
+
+uint16_t station_mapper_max_led_index() {
+  return s_max_led_seen;
+}

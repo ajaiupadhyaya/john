@@ -6,7 +6,14 @@
 
 static CRGB s_smooth[MAX_LEDS];
 static CRGB s_target[MAX_LEDS];
+static CRGB s_train_raw[MAX_LEDS];
+static CRGB s_prev_hold[MAX_LEDS];
+static uint32_t s_led_last_lit_ms[MAX_LEDS];
 static uint32_t s_last_frame_ms = 0;
+
+static bool pixel_is_dark(CRGB c) {
+  return (uint16_t)c.r + c.g + c.b < 8;
+}
 
 /** Per-train segment interpolation when next-station LED changes (ms). */
 static constexpr uint32_t k_segment_interp_ms = 2200;
@@ -113,6 +120,9 @@ static CRGB dim_color(CRGB c, uint8_t scale) {
 void visualization_init() {
   memset(s_smooth, 0, sizeof(s_smooth));
   memset(s_target, 0, sizeof(s_target));
+  memset(s_train_raw, 0, sizeof(s_train_raw));
+  memset(s_prev_hold, 0, sizeof(s_prev_hold));
+  memset(s_led_last_lit_ms, 0, sizeof(s_led_last_lit_ms));
   s_last_frame_ms = millis();
 }
 
@@ -137,6 +147,8 @@ void visualization_render(uint32_t now_ms, const CtaTrain* trains, size_t train_
     }
   }
   if (idle_when_empty && active == 0) {
+    memset(s_prev_hold, 0, sizeof(CRGB) * n);
+    memset(s_led_last_lit_ms, 0, sizeof(uint32_t) * n);
     for (uint16_t i = 0; i < n; i++) {
       uint8_t hue = (uint8_t)((now_ms / 28 + i * 9) & 0xff);
       CHSV h(hue, 220, g_cfg.idle_brightness);
@@ -145,6 +157,7 @@ void visualization_render(uint32_t now_ms, const CtaTrain* trains, size_t train_
       s_target[i] = rgb;
     }
   } else {
+    memset(s_train_raw, 0, sizeof(CRGB) * n);
     CtaTrain local[MAX_TRAINS];
     size_t m = train_count;
     if (m > MAX_TRAINS) {
@@ -166,7 +179,7 @@ void visualization_render(uint32_t now_ms, const CtaTrain* trains, size_t train_
       CRGB col = route_color(local[ti].route);
       SegmentAnim* seg = seg_find_or_add(local[ti].run_id, local[ti].route);
       if (!seg) {
-        s_target[(uint16_t)led] = add_clamped(s_target[(uint16_t)led], col);
+        s_train_raw[(uint16_t)led] = add_clamped(s_train_raw[(uint16_t)led], col);
         continue;
       }
       if (seg->to_led < 0) {
@@ -191,19 +204,38 @@ void visualization_render(uint32_t now_ms, const CtaTrain* trains, size_t train_
       if (seg->transitioning && fr < 1.0f && seg->from_led >= 0 && (uint16_t)seg->from_led < n) {
         CRGB c0 = col;
         c0.nscale8_video((uint8_t)(255.0f * (1.0f - fr)));
-        s_target[(uint16_t)seg->from_led] = add_clamped(s_target[(uint16_t)seg->from_led], c0);
+        s_train_raw[(uint16_t)seg->from_led] = add_clamped(s_train_raw[(uint16_t)seg->from_led], c0);
       }
       if (seg->to_led >= 0 && (uint16_t)seg->to_led < n) {
         CRGB c1 = col;
         if (seg->transitioning && fr < 1.0f) {
           c1.nscale8_video((uint8_t)(255.0f * fr));
         }
-        s_target[(uint16_t)seg->to_led] = add_clamped(s_target[(uint16_t)seg->to_led], c1);
+        s_train_raw[(uint16_t)seg->to_led] = add_clamped(s_train_raw[(uint16_t)seg->to_led], c1);
       }
       int16_t behind = station_mapper_led_behind_next(seg->to_led, local[ti].direction);
       if (behind >= 0 && (uint16_t)behind < n) {
         CRGB d = dim_color(col, 100);
-        s_target[(uint16_t)behind] = add_clamped(s_target[(uint16_t)behind], d);
+        s_train_raw[(uint16_t)behind] = add_clamped(s_train_raw[(uint16_t)behind], d);
+      }
+    }
+    for (uint16_t i = 0; i < n; i++) {
+      if (!pixel_is_dark(s_train_raw[i])) {
+        s_led_last_lit_ms[i] = now_ms;
+      }
+    }
+    if (g_cfg.min_led_hold_ms == 0) {
+      memcpy(s_target, s_train_raw, sizeof(CRGB) * n);
+      memcpy(s_prev_hold, s_target, sizeof(CRGB) * n);
+    } else {
+      for (uint16_t i = 0; i < n; i++) {
+        if (pixel_is_dark(s_train_raw[i]) && !pixel_is_dark(s_prev_hold[i]) &&
+            (now_ms - s_led_last_lit_ms[i]) < (uint32_t)g_cfg.min_led_hold_ms) {
+          s_target[i] = s_prev_hold[i];
+        } else {
+          s_target[i] = s_train_raw[i];
+        }
+        s_prev_hold[i] = s_target[i];
       }
     }
   }

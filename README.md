@@ -21,18 +21,29 @@ Firmware for a WS2812B strip where each LED maps to a CTA ‘L’ station. Live 
 
    Use the same physical pin as in your wiring.
 
-3. **LittleFS config (recommended):**
+3. **Secrets (Wi‑Fi + CTA key):** Copy [`data/config.json.example`](data/config.json.example) to **`data/config.json`** and fill in `wifi_ssid`, `wifi_password`, and `cta_api_key`. **`data/config.json` is gitignored**—do not commit it. If you ever pasted a real key into a tracked file and pushed to a public repo, request a new key from the [CTA developer portal](https://www.transitchicago.com/developers/traintrackerapply/).
+
+4. **LittleFS (load config + map on the ESP32):**
 
    ```bash
-   cp data/config.json.example data/config.json
-   # Edit data/config.json: wifi_ssid, wifi_password, cta_api_key, led_count, etc.
    pio run -t uploadfs
    pio run -t upload
    ```
 
-   If you skip the filesystem upload, defaults from [`src/config.cpp`](src/config.cpp) apply and the Red Line map is still loaded from **embedded JSON** in [`src/station_mapper.cpp`](src/station_mapper.cpp).
+   Run **`uploadfs` before** (or whenever you change `data/config.json` or `data/red_line_map.json`), then `upload` firmware. Without LittleFS upload, the device uses compile-time defaults and has **no** API key from disk (mapping still works from embedded JSON in [`src/station_mapper.cpp`](src/station_mapper.cpp)).
 
-4. **Serial monitor:** `pio device monitor` at 115200 baud. With `debug_serial: true`, you get periodic train dumps and API status.
+5. **Serial monitor:** `pio device monitor` at 115200 baud. On boot you should see `Map OK:` with station count and max LED index, or a warning if `led_count` is too small for the map. With `debug_serial: true`, you get periodic train dumps and API status.
+
+## Physical board (deployment checklist)
+
+| Item | Notes |
+|------|--------|
+| **Power** | WS2812s can draw on the order of ~60 mA per LED at 5 V at full white. Budget **≥2 A** for 33 LEDs with headroom; lower average current by reducing `brightness` / `max_brightness`. **Common ground** between ESP32, strip, and 5 V supply. |
+| **Data** | Strip DIN → GPIO defined by `LED_DATA_PIN` (default 5). Use a series resistor (~330 Ω) on the data line. For long wires or flaky behavior, use a **5 V level shifter** (3.3 V ESP32 → 5 V strip). |
+| **LED order** | Default map: `led_index` **0 = Howard (north)** … **32 = 95th (south)**. Edit [`data/red_line_map.json`](data/red_line_map.json) if your strip is wired differently. |
+| **Boot check** | Firmware verifies `led_count` ≥ max map index + 1. Fix any Serial warning before closing up the build. |
+
+After assembly: confirm live data (or demo), optional web UI, and Wi‑Fi after power cycle.
 
 ## Demo mode (no internet)
 
